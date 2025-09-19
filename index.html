@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoVators - Gamified Environmental Education</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/umd/lucide.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Firebase CDN -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, query, where, getDocs, orderBy } from "https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCtcRnhpx55hFmuKKE8fbhOkZWaTu0lnKY",
+            authDomain: "ecovators-53cc3.firebaseapp.com",
+            projectId: "ecovators-53cc3",
+            storageBucket: "ecovators-53cc3.firebasestorage.app",
+            messagingSenderId: "218954591970",
+            appId: "1:218954591970:web:f5e95829aeafa8f960f8bb"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Make Firebase services globally available
+        window.firebaseAuth = auth;
+        window.firebaseDb = db;
+        window.firebaseServices = {
+            createUserWithEmailAndPassword,
+            signInWithEmailAndPassword,
+            signOut,
+            onAuthStateChanged,
+            doc,
+            setDoc,
+            getDoc,
+            updateDoc,
+            collection,
+            addDoc,
+            query,
+            where,
+            getDocs,
+            orderBy
+        };
+    </script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One:wght@400&family=Nunito:wght@300;400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .game-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+        
+        .eco-gradient {
+            background: linear-gradient(135deg, #4ade80 0%, #16a34a 100%);
+        }
+        
+        .xp-gradient {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+        }
+        
+        .level-badge {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+        }
+        
+        .pulse-animation {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .bounce-in {
+            animation: bounceIn 0.6s ease-out;
+        }
+        
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        .slide-up {
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .glow-effect {
+            box-shadow: 0 0 20px rgba(74, 222, 128, 0.6);
+        }
+        
+        .eco-leaf {
+            color: #16a34a;
+            filter: drop-shadow(0 0 8px rgba(22, 163, 74, 0.3));
+        }
+        
+        .auth-form-container {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 20px 60px rgba(31, 38, 135, 0.5);
+        }
+        
+        .loading-spinner {
+            border: 3px solid rgba(74, 222, 128, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid #4ade80;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        
+        // Translations
+        const translations = {
+            en: {
+                welcome: "Welcome to EcoVators!",
+                studentDashboard: "Student Dashboard",
+                teacherDashboard: "Teacher Dashboard",
+                login: "Login",
+                signup: "Sign Up",
+                logout: "Logout",
+                email: "Email",
+                password: "Password",
+                fullName: "Full Name",
+                confirmPassword: "Confirm Password",
+                role: "Role",
+                student: "Student",
+                teacher: "Teacher",
+                grade: "Grade/Class",
+                school: "School",
+                signIn: "Sign In",
+                createAccount: "Create Account",
+                alreadyHaveAccount: "Already have an account?",
+                dontHaveAccount: "Don't have an account?",
+                profile: "Profile",
+                todaysTask: "Today's Eco-Task",
+                pendingTasks: "Pending Tasks",
+                challenges: "Challenges",
+                learning: "Learning",
+                badges: "Badges",
+                leaderboard: "Leaderboard",
+                reports: "Reports",
+                plantTree: "Plant a tree today and earn +50 XP and +20 carbon credits",
+                startNow: "Start Now",
+                uploadProof: "Upload Proof",
+                pending: "Pending",
+                approved: "Approved",
+                rejected: "Rejected",
+                xpPoints: "XP Points",
+                carbonCredits: "Carbon Credits",
+                level: "Level",
+                waterConservation: "Water Conservation Challenge",
+                plasticReduction: "Plastic Reduction Challenge",
+                energySaving: "Energy Saving Challenge",
+                quizBattle: "Quiz Battle",
+                wasteSort: "Waste Sorting Game",
+                playNow: "Play Now",
+                verifyProofs: "Verify Proofs",
+                createChallenge: "Create Challenge",
+                analytics: "Analytics",
+                totalStudents: "Total Students",
+                co2Saved: "CO₂ Saved This Month",
+                pendingProofs: "Pending Proofs",
+                approve: "Approve",
+                reject: "Reject",
+                bulkApprove: "Bulk Approve",
+                loading: "Loading...",
+                error: "Error",
+                success: "Success"
+            }
+        };
+
+        // Auth Context
+        const AuthContext = React.createContext();
+
+        // Auth Provider
+        const AuthProvider = ({ children }) => {
+            const [user, setUser] = useState(null);
+            const [userProfile, setUserProfile] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState('');
+
+            useEffect(() => {
+                const unsubscribe = window.firebaseServices.onAuthStateChanged(window.firebaseAuth, async (authUser) => {
+                    if (authUser) {
+                        try {
+                            const userDoc = await window.firebaseServices.getDoc(
+                                window.firebaseServices.doc(window.firebaseDb, 'users', authUser.uid)
+                            );
+                            if (userDoc.exists()) {
+                                setUser(authUser);
+                                setUserProfile(userDoc.data());
+                            }
+                        } catch (error) {
+                            console.error('Error fetching user profile:', error);
+                            setError('Failed to load user profile');
+                        }
+                    } else {
+                        setUser(null);
+                        setUserProfile(null);
+                    }
+                    setLoading(false);
+                });
+
+                return () => unsubscribe();
+            }, []);
+
+            const signup = async (email, password, profile) => {
+                try {
+                    setLoading(true);
+                    setError('');
+                    
+                    const userCredential = await window.firebaseServices.createUserWithEmailAndPassword(
+                        window.firebaseAuth, email, password
+                    );
+                    
+                    const userDoc = {
+                        uid: userCredential.user.uid,
+                        email: email,
+                        fullName: profile.fullName,
+                        role: profile.role,
+                        grade: profile.grade || '',
+                        school: profile.school || '',
+                        level: 1,
+                        xp: 0,
+                        carbonCredits: 0,
+                        totalXpForNextLevel: 500,
+                        currentLevelXp: 0,
+                        streak: 0,
+                        avatar: profile.role === 'student' ? '🌟' : '👨‍🏫',
+                        badges: [
+                            { id: 1, name: "Tree Guardian", icon: "🌳", earned: false },
+                            { id: 2, name: "Plastic-Free Hero", icon: "♻️", earned: false },
+                            { id: 3, name: "Water Warrior", icon: "💧", earned: false },
+                            { id: 4, name: "Energy Saver", icon: "⚡", earned: false }
+                        ],
+                        ecoImpact: {
+                            treesPlanted: 0,
+                            wasteReduced: 0,
+                            waterSaved: 0,
+                            co2Offset: 0
+                        },
+                        createdAt: new Date().toISOString(),
+                        lastLogin: new Date().toISOString()
+                    };
+
+                    await window.firebaseServices.setDoc(
+                        window.firebaseServices.doc(window.firebaseDb, 'users', userCredential.user.uid),
+                        userDoc
+                    );
+
+                    setUser(userCredential.user);
+                    setUserProfile(userDoc);
+                    return { success: true };
+                } catch (error) {
+                    console.error('Signup error:', error);
+                    let errorMessage = 'Failed to create account';
+                    if (error.code === 'auth/email-already-in-use') {
+                        errorMessage = 'Email already in use';
+                    } else if (error.code === 'auth/weak-password') {
+                        errorMessage = 'Password should be at least 6 characters';
+                    } else if (error.code === 'auth/invalid-email') {
+                        errorMessage = 'Invalid email address';
+                    }
+                    setError(errorMessage);
+                    return { success: false, error: errorMessage };
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const login = async (email, password) => {
+                try {
+                    setLoading(true);
+                    setError('');
+                    
+                    const userCredential = await window.firebaseServices.signInWithEmailAndPassword(
+                        window.firebaseAuth, email, password
+                    );
+                    
+                    const userDoc = await window.firebaseServices.getDoc(
+                        window.firebaseServices.doc(window.firebaseDb, 'users', userCredential.user.uid)
+                    );
+                    
+                    if (userDoc.exists()) {
+                        const profileData = userDoc.data();
+                        // Update last login
+                        await window.firebaseServices.updateDoc(
+                            window.firebaseServices.doc(window.firebaseDb, 'users', userCredential.user.uid),
+                            { lastLogin: new Date().toISOString() }
+                        );
+                        
+                        setUser(userCredential.user);
+                        setUserProfile(profileData);
+                        return { success: true };
+                    } else {
+                        setError('User profile not found');
+                        return { success: false, error: 'User profile not found' };
+                    }
+                } catch (error) {
+                    console.error('Login error:', error);
+                    let errorMessage = 'Invalid email or password';
+                    if (error.code === 'auth/user-not-found') {
+                        errorMessage = 'No account found with this email';
+                    } else if (error.code === 'auth/wrong-password') {
+                        errorMessage = 'Incorrect password';
+                    } else if (error.code === 'auth/invalid-email') {
+                        errorMessage = 'Invalid email address';
+                    }
+                    setError(errorMessage);
+                    return { success: false, error: errorMessage };
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const logout = async () => {
+                try {
+                    await window.firebaseServices.signOut(window.firebaseAuth);
+                    setUser(null);
+                    setUserProfile(null);
+                    setError('');
+                } catch (error) {
+                    console.error('Logout error:', error);
+                    setError('Failed to logout');
+                }
+            };
+
+            const updateProfile = async (updates) => {
+                if (!user) return;
+                
+                try {
+                    await window.firebaseServices.updateDoc(
+                        window.firebaseServices.doc(window.firebaseDb, 'users', user.uid),
+                        updates
+                    );
+                    setUserProfile(prev => ({ ...prev, ...updates }));
+                    return { success: true };
+                } catch (error) {
+                    console.error('Profile update error:', error);
+                    return { success: false, error: 'Failed to update profile' };
+                }
+            };
+
+            return (
+                <AuthContext.Provider value={{
+                    user,
+                    userProfile,
+                    loading,
+                    error,
+                    signup,
+                    login,
+                    logout,
+                    updateProfile,
+                    setError
+                }}>
+                    {children}
+                </AuthContext.Provider>
+            );
+        };
+
+        // Custom hook to use auth context
+        const useAuth = () => {
+            const context = React.useContext(AuthContext);
+            if (!context) {
+                throw new Error('useAuth must be used within AuthProvider');
+            }
+            return context;
+        };
+
+        // Loading Component
+        const LoadingScreen = () => (
+            <div className="min-h-screen flex items-center justify-center">
+                <div className="text-center">
+                    <div className="loading-spinner mx-auto mb-4"></div>
+                    <h2 className="text-2xl font-bold text-white">Loading EcoVators...</h2>
+                    <p className="text-white/80">Setting up your eco-adventure</p>
+                </div>
+            </div>
+        );
+
+        // Auth Forms
+        const AuthForm = ({ mode, onModeChange }) => {
+            const { signup, login, loading, error, setError } = useAuth();
+            const [formData, setFormData] = useState({
+                email: '',
+                password: '',
+                confirmPassword: '',
+                fullName: '',
+                role: 'student',
+                grade: '',
+                school: ''
+            });
+            const [formErrors, setFormErrors] = useState({});
+
+            const t = translations.en;
+
+            const handleInputChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+                // Clear field-specific error when user starts typing
+                if (formErrors[name]) {
+                    setFormErrors(prev => ({ ...prev, [name]: '' }));
+                }
+                // Clear general error
+                if (error) setError('');
+            };
+
+            const validateForm = () => {
+                const errors = {};
+                
+                if (!formData.email) errors.email = 'Email is required';
+                else if (!/\S+@\S+\.\S+/.test(formData.email)) errors.email = 'Email is invalid';
+                
+                if (!formData.password) errors.password = 'Password is required';
+                else if (formData.password.length < 6) errors.password = 'Password must be at least 6 characters';
+                
+                if (mode === 'signup') {
+                    if (!formData.fullName) errors.fullName = 'Full name is required';
+                    if (!formData.confirmPassword) errors.confirmPassword = 'Please confirm your password';
+                    else if (formData.password !== formData.confirmPassword) {
+                        errors.confirmPassword = 'Passwords do not match';
+                    }
+                }
+
+                setFormErrors(errors);
+                return Object.keys(errors).length === 0;
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                
+                if (!validateForm()) return;
+
+                if (mode === 'signup') {
+                    const result = await signup(formData.email, formData.password, {
+                        fullName: formData.fullName,
+                        role: formData.role,
+                        grade: formData.grade,
+                        school: formData.school
+                    });
+                } else {
+                    const result = await login(formData.email, formData.password);
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="auth-form-container rounded-3xl p-8 w-full max-w-md">
+                        <div className="text-center mb-8">
+                            <div className="text-5xl mb-4">🌱</div>
+                            <h1 className="text-3xl font-bold text-gray-800 mb-2" style={{fontFamily: 'Fredoka One'}}>
+                                EcoVators
+                            </h1>
+                            <p className="text-gray-600">
+                                {mode === 'signup' ? 'Join the eco revolution!' : 'Welcome back, eco-warrior!'}
+                            </p>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            {error && (
+                                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">
+                                    {error}
+                                </div>
+                            )}
+
+                            {mode === 'signup' && (
+                                <div>
+                                    <label className="block text-gray-700 font-semibold mb-2">{t.fullName}</label>
+                                    <input
+                                        type="text"
+                                        name="fullName"
+                                        value={formData.fullName}
+                                        onChange={handleInputChange}
+                                        className={`w-full px-4 py-3 rounded-lg border-2 transition-colors ${
+                                            formErrors.fullName ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-green-500'
+                                        }`}
+                                        placeholder="Enter your full name"
+                                    />
+                                    {formErrors.fullName && (
+                                        <p className="text-red-500 text-sm mt-1">{formErrors.fullName}</p>
+                                    )}
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="block text-gray-700 font-semibold mb-2">{t.email}</label>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    value={formData.email}
+                                    onChange={handleInputChange}
+                                    className={`w-full px-4 py-3 rounded-lg border-2 transition-colors ${
+                                        formErrors.email ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-green-500'
+                                    }`}
+                                    placeholder="Enter your email"
+                                />
+                                {formErrors.email && (
+                                    <p className="text-red-500 text-sm mt-1">{formErrors.email}</p>
+                                )}
+                            </div>
+
+                            <div>
+                                <label className="block text-gray-700 font-semibold mb-2">{t.password}</label>
+                                <input
+                                    type="password"
+                                    name="password"
+                                    value={formData.password}
+                                    onChange={handleInputChange}
+                                    className={`w-full px-4 py-3 rounded-lg border-2 transition-colors ${
+                                        formErrors.password ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-green-500'
+                                    }`}
+                                    placeholder="Enter your password"
+                                />
+                                {formErrors.password && (
+                                    <p className="text-red-500 text-sm mt-1">{formErrors.password}</p>
+                                )}
+                            </div>
+
+                            {mode === 'signup' && (
+                                <>
+                                    <div>
+                                        <label className="block text-gray-700 font-semibold mb-2">{t.confirmPassword}</label>
+                                        <input
+                                            type="password"
+                                            name="confirmPassword"
+                                            value={formData.confirmPassword}
+                                            onChange={handleInputChange}
+                                            className={`w-full px-4 py-3 rounded-lg border-2 transition-colors ${
+                                                formErrors.confirmPassword ? 'border-red-400 bg-red-50' : 'border-gray-300 focus:border-green-500'
+                                            }`}
+                                            placeholder="Confirm your password"
+                                        />
+                                        {formErrors.confirmPassword && (
+                                            <p className="text-red-500 text-sm mt-1">{formErrors.confirmPassword}</p>
+                                        )}
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-gray-700 font-semibold mb-2">{t.role}</label>
+                                        <select
+                                            name="role"
+                                            value={formData.role}
+                                            onChange={handleInputChange}
+                                            className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 transition-colors"
+                                        >
+                                            <option value="student">{t.student}</option>
+                                            <option value="teacher">{t.teacher}</option>
+                                        </select>
+                                    </div>
+
+                                    {formData.role === 'student' && (
+                                        <>
+                                            <div>
+                                                <label className="block text-gray-700 font-semibold mb-2">{t.grade}</label>
+                                                <input
+                                                    type="text"
+                                                    name="grade"
+                                                    value={formData.grade}
+                                                    onChange={handleInputChange}
+                                                    className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 transition-colors"
+                                                    placeholder="e.g., Class 9, Grade 10"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-gray-700 font-semibold mb-2">{t.school}</label>
+                                                <input
+                                                    type="text"
+                                                    name="school"
+                                                    value={formData.school}
+                                                    onChange={handleInputChange}
+                                                    className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 transition-colors"
+                                                    placeholder="Enter your school name"
+                                                />
+                                            </div>
+                                        </>
+                                    )}
+                                </>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full eco-gradient text-white py-3 rounded-lg font-bold hover:scale-105 transform transition-all glow-effect disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                            >
+                                {loading ? (
+                                    <>
+                                        <div className="loading-spinner mr-2"></div>
+                                        {t.loading}
+                                    </>
+                                ) : (
+                                    mode === 'signup' ? t.createAccount : t.signIn
+                                )}
+                            </button>
+                        </form>
+
+                        <div className="text-center mt-6">
+                            <button
+                                onClick={() => onModeChange(mode === 'signup' ? 'login' : 'signup')}
+                                className="text-green-600 hover:text-green-700 font-semibold"
+                            >
+                                {mode === 'signup' ? t.alreadyHaveAccount : t.dontHaveAccount}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Language Selector Component
+        const LanguageSelector = ({ currentLang, onLanguageChange, t }) => {
+            const languages = [
+                { code: 'en', name: 'English', flag: '🇺🇸' }
+            ];
+            
+            return (
+                <div className="relative">
+                    <select 
+                        value={currentLang} 
+                        onChange={(e) => onLanguageChange(e.target.value)}
+                        className="bg-white/90 border-2 border-green-300 rounded-lg px-3 py-2 text-sm font-semibold text-gray-700 hover:border-green-500 transition-colors"
+                    >
+                        {languages.map(lang => (
+                            <option key={lang.code} value={lang.code}>
+                                {lang.flag} {lang.name}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            );
+        };
+
+        // Profile Card Component
+        const ProfileCard = ({ t }) => {
+            const { userProfile } = useAuth();
+            
+            if (!userProfile) return null;
+
+            return (
+                <div className="game-card rounded-2xl p-6 bounce-in">
+                    <div className="flex items-center space-x-4">
+                        <div className="w-16 h-16 bg-gradient-to-br from-green-400 to-blue-500 rounded-full flex items-center justify-center text-2xl">
+                            {userProfile.avatar}
+                        </div>
+                        <div className="flex-1">
+                            <h2 className="text-xl font-bold text-gray-800">{userProfile.fullName}</h2>
+                            <p className="text-gray-600">{userProfile.grade} • {userProfile.school}</p>
+                            <div className="flex items-center space-x-4 mt-2">
+                                <span className="level-badge text-white px-3 py-1 rounded-full text-sm font-bold">
+                                    {t.level} {userProfile.level}
+                                </span>
+                                <span className="bg-orange-100 text-orange-700 px-3 py-1 rounded-full text-sm font-bold">
+                                    🔥 {userProfile.streak} days
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="mt-6 grid grid-cols-2 gap-4">
+                        <div className="xp-gradient text-white p-4 rounded-xl">
+                            <div className="text-2xl font-bold">{userProfile.xp}</div>
+                            <div className="text-sm opacity-90">{t.xpPoints}</div>
+                            <div className="w-full bg-white/30 rounded-full h-2 mt-2">
+                                <div 
+                                    className="bg-white h-2 rounded-full transition-all duration-500"
+                                    style={{width: `${(userProfile.currentLevelXp / userProfile.totalXpForNextLevel) * 100}%`}}
+                                ></div>
+                            </div>
+                        </div>
+                        <div className="eco-gradient text-white p-4 rounded-xl">
+                            <div className="text-2xl font-bold">{userProfile.carbonCredits}</div>
+                            <div className="text-sm opacity-90">{t.carbonCredits}</div>
+                            <div className="text-xs mt-1 opacity-75">
+                                {userProfile.currentLevelXp}/{userProfile.totalXpForNextLevel} to next level
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Today's Task Component
+        const TodaysTask = ({ t, onTaskStart }) => (
+            <div className="game-card rounded-2xl p-6 slide-up">
+                <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                    <span className="eco-leaf text-2xl mr-2">🌱</span>
+                    {t.todaysTask}
+                </h3>
+                <div className="bg-gradient-to-r from-green-50 to-blue-50 p-4 rounded-xl border-l-4 border-green-500">
+                    <p className="text-gray-700 mb-4">{t.plantTree}</p>
+                    <button 
+                        onClick={onTaskStart}
+                        className="eco-gradient text-white px-6 py-3 rounded-lg font-bold hover:scale-105 transform transition-all glow-effect pulse-animation"
+                    >
+                        {t.startNow} ✨
+                    </button>
+                </div>
+            </div>
+        );
+
+        // Challenge Card Component
+        const ChallengeCard = ({ challenge, t, onUploadProof }) => {
+            const getStatusColor = (status) => {
+                switch(status) {
+                    case 'pending': return 'bg-yellow-100 text-yellow-700 border-yellow-300';
+                    case 'approved': return 'bg-green-100 text-green-700 border-green-300';
+                    case 'rejected': return 'bg-red-100 text-red-700 border-red-300';
+                    default: return 'bg-gray-100 text-gray-700 border-gray-300';
+                }
+            };
+            
+            return (
+                <div className="game-card rounded-xl p-5 hover:scale-102 transform transition-all">
+                    <div className="flex items-start justify-between mb-3">
+                        <div className="flex items-center">
+                            <span className="text-3xl mr-3">{challenge.image}</span>
+                            <h4 className="font-bold text-gray-800">{challenge.title}</h4>
+                        </div>
+                        {challenge.proofStatus !== 'none' && (
+                            <span className={`px-2 py-1 rounded-lg text-xs font-bold border ${getStatusColor(challenge.proofStatus)}`}>
+                                {t[challenge.proofStatus]}
+                            </span>
+                        )}
+                    </div>
+                    <p className="text-gray-600 text-sm mb-4">{challenge.description}</p>
+                    <div className="flex items-center justify-between">
+                        <div className="flex space-x-3">
+                            <span className="bg-orange-100 text-orange-700 px-2 py-1 rounded text-xs font-bold">
+                                +{challenge.xpReward} XP
+                            </span>
+                            <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold">
+                                +{challenge.carbonCredits} Credits
+                            </span>
+                        </div>
+                        {challenge.proofStatus === 'none' && (
+                            <button 
+                                onClick={() => onUploadProof(challenge.id)}
+                                className="bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-600 transition-colors"
+                            >
+                                {t.uploadProof}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // Badge Grid Component
+        const BadgeGrid = ({ t }) => {
+            const { userProfile } = useAuth();
+            
+            if (!userProfile) return null;
+
+            return (
+                <div className="game-card rounded-2xl p-6">
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                        <span className="mr-2">🏆</span>
+                        {t.badges}
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4">
+                        {userProfile.badges.map(badge => (
+                            <div 
+                                key={badge.id} 
+                                className={`p-4 rounded-xl text-center transition-all ${
+                                    badge.earned 
+                                        ? 'bg-gradient-to-br from-yellow-400 to-orange-500 text-white shadow-lg' 
+                                        : 'bg-gray-100 text-gray-400'
+                                }`}
+                            >
+                                <div className="text-2xl mb-2">{badge.icon}</div>
+                                <div className="text-sm font-bold">{badge.name}</div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Leaderboard Component
+        const Leaderboard = ({ t, currentUser }) => {
+            const [leaderboardData, setLeaderboardData] = useState([]);
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                const fetchLeaderboard = async () => {
+                    try {
+                        const q = window.firebaseServices.query(
+                            window.firebaseServices.collection(window.firebaseDb, 'users'),
+                            window.firebaseServices.where('role', '==', 'student'),
+                            window.firebaseServices.orderBy('xp', 'desc')
+                        );
+                        const querySnapshot = await window.firebaseServices.getDocs(q);
+                        const users = [];
+                        querySnapshot.forEach((doc, index) => {
+                            const userData = doc.data();
+                            users.push({
+                                rank: index + 1,
+                                name: userData.fullName,
+                                xp: userData.xp,
+                                avatar: userData.avatar
+                            });
+                        });
+                        setLeaderboardData(users.slice(0, 10)); // Top 10
+                    } catch (error) {
+                        console.error('Error fetching leaderboard:', error);
+                    } finally {
+                        setLoading(false);
+                    }
+                };
+
+                fetchLeaderboard();
+            }, []);
+
+            if (loading) {
+                return (
+                    <div className="game-card rounded-2xl p-6">
+                        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                            <span className="mr-2">🏆</span>
+                            {t.leaderboard}
+                        </h3>
+                        <div className="text-center py-8">
+                            <div className="loading-spinner mx-auto mb-2"></div>
+                            <p className="text-gray-600">Loading leaderboard...</p>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="game-card rounded-2xl p-6">
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                        <span className="mr-2">🏆</span>
+                        {t.leaderboard}
+                    </h3>
+                    <div className="space-y-3">
+                        {leaderboardData.map(user => (
+                            <div 
+                                key={user.rank}
+                                className={`flex items-center justify-between p-3 rounded-lg transition-all ${
+                                    user.name === currentUser ? 'bg-gradient-to-r from-blue-100 to-purple-100 border-2 border-blue-300' : 'bg-gray-50'
+                                }`}
+                            >
+                                <div className="flex items-center space-x-3">
+                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${
+                                        user.rank === 1 ? 'bg-yellow-400 text-white' :
+                                        user.rank === 2 ? 'bg-gray-300 text-white' :
+                                        user.rank === 3 ? 'bg-orange-400 text-white' : 'bg-blue-100 text-blue-600'
+                                    }`}>
+                                        {user.rank}
+                                    </div>
+                                    <span className="text-xl">{user.avatar}</span>
+                                    <span className="font-semibold text-gray-800">{user.name}</span>
+                                </div>
+                                <span className="font-bold text-orange-600">{user.xp} XP</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // Mini Games Component
+        const MiniGames = ({ t, onGamePlay }) => (
+            <div className="game-card rounded-2xl p-6">
+                <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                    <span className="mr-2">🎮</span>
+                    Mini Games
+                </h3>
+                <div className="grid grid-cols-1 gap-4">
+                    <div className="bg-gradient-to-r from-purple-100 to-pink-100 p-4 rounded-xl">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h4 className="font-bold text-gray-800">{t.quizBattle || 'Quiz Battle'}</h4>
+                                <p className="text-sm text-gray-600">Multiplayer eco-quiz</p>
+                                <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded mt-1 inline-block">
+                                    +25 XP for winning
+                                </span>
+                            </div>
+                            <button 
+                                onClick={() => onGamePlay('quiz')}
+                                className="bg-purple-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-purple-600 transition-colors"
+                            >
+                                {t.playNow || 'Play Now'}
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div className="bg-gradient-to-r from-blue-100 to-green-100 p-4 rounded-xl">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h4 className="font-bold text-gray-800">{t.wasteSort || 'Waste Sorting'}</h4>
+                                <p className="text-sm text-gray-600">Sort waste into correct bins</p>
+                                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded mt-1 inline-block">
+                                    +15 XP
+                                </span>
+                            </div>
+                            <button 
+                                onClick={() => onGamePlay('waste')}
+                                className="bg-blue-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-blue-600 transition-colors"
+                            >
+                                {t.playNow || 'Play Now'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // Teacher Dashboard Component
+        const TeacherDashboard = ({ t, onSwitchToStudent }) => {
+            const { userProfile } = useAuth();
+            const [pendingProofs, setPendingProofs] = useState([]);
+            const [stats, setStats] = useState({
+                totalStudents: 0,
+                co2Saved: 0,
+                pendingProofs: 0,
+                challengesCreated: 0
+            });
+            const [loading, setLoading] = useState(true);
+
+            useEffect(() => {
+                const fetchTeacherData = async () => {
+                    try {
+                        // Fetch student count
+                        const studentsQuery = window.firebaseServices.query(
+                            window.firebaseServices.collection(window.firebaseDb, 'users'),
+                            window.firebaseServices.where('role', '==', 'student')
+                        );
+                        const studentsSnapshot = await window.firebaseServices.getDocs(studentsQuery);
+                        
+                        let totalStudents = 0;
+                        let totalCO2 = 0;
+                        
+                        studentsSnapshot.forEach((doc) => {
+                            const studentData = doc.data();
+                            totalStudents++;
+                            totalCO2 += studentData.ecoImpact?.co2Offset || 0;
+                        });
+
+                        setStats(prev => ({
+                            ...prev,
+                            totalStudents,
+                            co2Saved: totalCO2
+                        }));
+
+                        // Mock pending proofs for demonstration
+                        setPendingProofs([
+                            { id: 1, studentName: "Student A", challenge: "Tree Planting", image: "tree_proof.jpg", status: "pending" },
+                            { id: 2, studentName: "Student B", challenge: "Water Conservation", image: "water_proof.jpg", status: "pending" },
+                            { id: 3, studentName: "Student C", challenge: "Plastic Reduction", image: "plastic_proof.jpg", status: "pending" }
+                        ]);
+                    } catch (error) {
+                        console.error('Error fetching teacher data:', error);
+                    } finally {
+                        setLoading(false);
+                    }
+                };
+
+                fetchTeacherData();
+            }, []);
+            
+            const handleApprove = (proofId) => {
+                setPendingProofs(prev => prev.map(proof => 
+                    proof.id === proofId ? {...proof, status: 'approved'} : proof
+                ));
+            };
+            
+            const handleReject = (proofId) => {
+                setPendingProofs(prev => prev.map(proof => 
+                    proof.id === proofId ? {...proof, status: 'rejected'} : proof
+                ));
+            };
+
+            if (loading) {
+                return <LoadingScreen />;
+            }
+            
+            return (
+                <div className="min-h-screen p-6">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="flex justify-between items-center mb-8">
+                            <div>
+                                <h1 className="text-4xl font-bold text-white mb-2" style={{fontFamily: 'Fredoka One'}}>
+                                    🍃 EcoVators Teacher Hub
+                                </h1>
+                                <p className="text-white/80">Welcome back, {userProfile?.fullName}!</p>
+                            </div>
+                            <div className="flex items-center space-x-4">
+                                <button 
+                                    onClick={onSwitchToStudent}
+                                    className="bg-white/90 text-gray-700 px-4 py-2 rounded-lg font-bold hover:bg-white transition-colors"
+                                >
+                                    Switch to Student View
+                                </button>
+                            </div>
+                        </div>
+                        
+                        {/* Overview Cards */}
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                            <div className="game-card rounded-2xl p-6 text-center">
+                                <div className="text-3xl font-bold text-blue-600">{stats.totalStudents}</div>
+                                <div className="text-gray-600 font-semibold">{t.totalStudents || 'Total Students'}</div>
+                                <div className="text-sm text-green-600 mt-1">↗ Active learners</div>
+                            </div>
+                            <div className="game-card rounded-2xl p-6 text-center">
+                                <div className="text-3xl font-bold text-green-600">{stats.co2Saved.toFixed(1)} kg</div>
+                                <div className="text-gray-600 font-semibold">{t.co2Saved || 'CO₂ Saved Total'}</div>
+                                <div className="text-sm text-green-600 mt-1">🌱 Environmental impact</div>
+                            </div>
+                            <div className="game-card rounded-2xl p-6 text-center">
+                                <div className="text-3xl font-bold text-orange-600">{pendingProofs.filter(p => p.status === 'pending').length}</div>
+                                <div className="text-gray-600 font-semibold">{t.pendingProofs || 'Pending Proofs'}</div>
+                                <div className="text-sm text-orange-600 mt-1">⏰ Awaiting review</div>
+                            </div>
+                            <div className="game-card rounded-2xl p-6 text-center">
+                                <div className="text-3xl font-bold text-purple-600">156</div>
+                                <div className="text-gray-600 font-semibold">Challenges Created</div>
+                                <div className="text-sm text-purple-600 mt-1">🎯 This semester</div>
+                            </div>
+                        </div>
+                        
+                        {/* Proof Verification */}
+                        <div className="game-card rounded-2xl p-6 mb-8">
+                            <div className="flex justify-between items-center mb-6">
+                                <h3 className="text-xl font-bold text-gray-800 flex items-center">
+                                    <span className="mr-2">✅</span>
+                                    {t.verifyProofs || 'Verify Student Proofs'}
+                                </h3>
+                                <button className="bg-green-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-green-600 transition-colors">
+                                    {t.bulkApprove || 'Bulk Approve'}
+                                </button>
+                            </div>
+                            <div className="space-y-4">
+                                {pendingProofs.map(proof => (
+                                    <div key={proof.id} className="bg-gray-50 p-4 rounded-xl flex items-center justify-between">
+                                        <div className="flex items-center space-x-4">
+                                            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                                📸
+                                            </div>
+                                            <div>
+                                                <h4 className="font-bold text-gray-800">{proof.studentName}</h4>
+                                                <p className="text-gray-600 text-sm">{proof.challenge}</p>
+                                                <span className="text-xs text-blue-600">{proof.image}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex space-x-2">
+                                            {proof.status === 'pending' ? (
+                                                <>
+                                                    <button 
+                                                        onClick={() => handleApprove(proof.id)}
+                                                        className="bg-green-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-green-600 transition-colors"
+                                                    >
+                                                        {t.approve || 'Approve'}
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => handleReject(proof.id)}
+                                                        className="bg-red-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-red-600 transition-colors"
+                                                    >
+                                                        {t.reject || 'Reject'}
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <span className={`px-4 py-2 rounded-lg font-bold ${
+                                                    proof.status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                                                }`}>
+                                                    {proof.status === 'approved' ? '✅ Approved' : '❌ Rejected'}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        
+                        {/* Analytics Charts */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="game-card rounded-2xl p-6">
+                                <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                                    <span className="mr-2">📊</span>
+                                    {t.analytics || 'Analytics'}
+                                </h3>
+                                <div className="space-y-4">
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-gray-600">Trees Planted</span>
+                                        <span className="font-bold text-green-600">1,234</span>
+                                    </div>
+                                    <div className="w-full bg-gray-200 rounded-full h-2">
+                                        <div className="bg-green-500 h-2 rounded-full" style={{width: '75%'}}></div>
+                                    </div>
+                                    
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-gray-600">Waste Reduced</span>
+                                        <span className="font-bold text-blue-600">567 kg</span>
+                                    </div>
+                                    <div className="w-full bg-gray-200 rounded-full h-2">
+                                        <div className="bg-blue-500 h-2 rounded-full" style={{width: '60%'}}></div>
+                                    </div>
+                                    
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-gray-600">Water Saved</span>
+                                        <span className="font-bold text-cyan-600">89,456 L</span>
+                                    </div>
+                                    <div className="w-full bg-gray-200 rounded-full h-2">
+                                        <div className="bg-cyan-500 h-2 rounded-full" style={{width: '90%'}}></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="game-card rounded-2xl p-6">
+                                <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                                    <span className="mr-2">🏆</span>
+                                    Top Performing Students
+                                </h3>
+                                <div className="space-y-3">
+                                    {[
+                                        {name: "Student A", xp: 2450, impact: "25 trees planted"},
+                                        {name: "Student B", xp: 1350, impact: "150L water saved"},
+                                        {name: "Student C", xp: 1280, impact: "5kg plastic reduced"},
+                                        {name: "Student D", xp: 1150, impact: "Energy saver champion"}
+                                    ].map((student, idx) => (
+                                        <div key={idx} className="flex items-center justify-between bg-gray-50 p-3 rounded-lg">
+                                            <div>
+                                                <div className="font-semibold text-gray-800">{student.name}</div>
+                                                <div className="text-sm text-gray-600">{student.impact}</div>
+                                            </div>
+                                            <span className="font-bold text-orange-600">{student.xp} XP</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Quiz Battle Game Component
+        const QuizBattle = ({ onClose, t }) => {
+            const { updateProfile, userProfile } = useAuth();
+            const [currentQuestion, setCurrentQuestion] = useState(0);
+            const [score, setScore] = useState(0);
+            const [timeLeft, setTimeLeft] = useState(30);
+            const [gameStarted, setGameStarted] = useState(false);
+            const [gameEnded, setGameEnded] = useState(false);
+            
+            const questions = [
+                {
+                    question: "How many trees does it take to offset 1 ton of CO₂?",
+                    options: ["15-20 trees", "40-50 trees", "100-150 trees", "200-250 trees"],
+                    correct: 1
+                },
+                {
+                    question: "Which material takes the longest to decompose?",
+                    options: ["Paper", "Plastic bottles", "Aluminum cans", "Glass bottles"],
+                    correct: 3
+                },
+                {
+                    question: "What percentage of Earth's water is fresh water?",
+                    options: ["5%", "3%", "10%", "1%"],
+                    correct: 1
+                }
+            ];
+            
+            useEffect(() => {
+                if (gameStarted && !gameEnded && timeLeft > 0) {
+                    const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+                    return () => clearTimeout(timer);
+                } else if (timeLeft === 0) {
+                    setGameEnded(true);
+                }
+            }, [timeLeft, gameStarted, gameEnded]);
+            
+            const handleAnswer = (answerIndex) => {
+                if (answerIndex === questions[currentQuestion].correct) {
+                    setScore(score + 100);
+                }
+                if (currentQuestion < questions.length - 1) {
+                    setCurrentQuestion(currentQuestion + 1);
+                    setTimeLeft(30);
+                } else {
+                    setGameEnded(true);
+                }
+            };
+
+            const handleGameComplete = async () => {
+                const xpEarned = Math.floor(score / 10);
+                if (xpEarned > 0 && userProfile) {
+                    const newXp = userProfile.xp + xpEarned;
+                    const newCurrentLevelXp = userProfile.currentLevelXp + xpEarned;
+                    const newLevel = userProfile.level + Math.floor(newCurrentLevelXp / userProfile.totalXpForNextLevel);
+                    const finalCurrentLevelXp = newCurrentLevelXp % userProfile.totalXpForNextLevel;
+
+                    await updateProfile({
+                        xp: newXp,
+                        currentLevelXp: finalCurrentLevelXp,
+                        level: newLevel
+                    });
+                }
+                onClose();
+            };
+            
+            if (!gameStarted) {
+                return (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                        <div className="game-card rounded-2xl p-8 max-w-md w-full mx-4">
+                            <h2 className="text-2xl font-bold text-center mb-4">🎯 Eco Quiz Battle</h2>
+                            <p className="text-gray-600 text-center mb-6">
+                                Test your environmental knowledge! Answer questions quickly to earn more points.
+                            </p>
+                            <div className="text-center space-y-4">
+                                <button 
+                                    onClick={() => setGameStarted(true)}
+                                    className="bg-green-500 text-white px-8 py-3 rounded-lg font-bold hover:bg-green-600 transition-colors"
+                                >
+                                    Start Game 🚀
+                                </button>
+                                <button 
+                                    onClick={onClose}
+                                    className="block mx-auto text-gray-500 hover:text-gray-700"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+            
+            if (gameEnded) {
+                const xpEarned = Math.floor(score / 10);
+                return (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                        <div className="game-card rounded-2xl p-8 max-w-md w-full mx-4 text-center">
+                            <div className="text-6xl mb-4">🏆</div>
+                            <h2 className="text-2xl font-bold mb-2">Game Complete!</h2>
+                            <div className="text-4xl font-bold text-green-600 mb-2">{score}</div>
+                            <p className="text-gray-600 mb-4">Points Scored</p>
+                            {xpEarned > 0 && (
+                                <div className="bg-orange-100 text-orange-700 px-4 py-2 rounded-lg mb-6">
+                                    <strong>+{xpEarned} XP Earned!</strong>
+                                </div>
+                            )}
+                            <button 
+                                onClick={handleGameComplete}
+                                className="bg-blue-500 text-white px-8 py-3 rounded-lg font-bold hover:bg-blue-600 transition-colors"
+                            >
+                                Continue
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+            
+            return (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="game-card rounded-2xl p-8 max-w-2xl w-full mx-4">
+                        <div className="flex justify-between items-center mb-6">
+                            <div className="text-sm font-bold">
+                                Question {currentQuestion + 1} of {questions.length}
+                            </div>
+                            <div className="flex items-center space-x-4">
+                                <div className="bg-orange-100 text-orange-700 px-3 py-1 rounded-lg font-bold">
+                                    ⏰ {timeLeft}s
+                                </div>
+                                <div className="bg-green-100 text-green-700 px-3 py-1 rounded-lg font-bold">
+                                    🎯 {score}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <h3 className="text-xl font-bold text-gray-800 mb-6">
+                            {questions[currentQuestion].question}
+                        </h3>
+                        
+                        <div className="grid grid-cols-1 gap-3">
+                            {questions[currentQuestion].options.map((option, index) => (
+                                <button
+                                    key={index}
+                                    onClick={() => handleAnswer(index)}
+                                    className="bg-gray-50 hover:bg-blue-50 border-2 border-gray-200 hover:border-blue-300 p-4 rounded-lg text-left font-semibold transition-all"
+                                >
+                                    {String.fromCharCode(65 + index)}. {option}
+                                </button>
+                            ))}
+                        </div>
+                        
+                        <button 
+                            onClick={onClose}
+                            className="mt-6 text-gray-500 hover:text-gray-700 font-semibold"
+                        >
+                            Exit Game
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // Waste Sorting Game Component
+        const WasteSortingGame = ({ onClose, t }) => {
+            const { updateProfile, userProfile } = useAuth();
+            const [score, setScore] = useState(0);
+            const [currentItem, setCurrentItem] = useState(null);
+            const [gameEnded, setGameEnded] = useState(false);
+            const [itemsProcessed, setItemsProcessed] = useState(0);
+            const [feedback, setFeedback] = useState('');
+            
+            const wasteItems = [
+                { name: "Plastic Bottle", correct: "plastic", icon: "🍼" },
+                { name: "Banana Peel", correct: "organic", icon: "🍌" },
+                { name: "Newspaper", correct: "paper", icon: "📰" },
+                { name: "Glass Jar", correct: "glass", icon: "🫙" },
+                { name: "Apple Core", correct: "organic", icon: "🍎" },
+                { name: "Aluminum Can", correct: "metal", icon: "🥤" },
+                { name: "Pizza Box", correct: "paper", icon: "📦" },
+                { name: "Battery", correct: "hazardous", icon: "🔋" }
+            ];
+            
+            const bins = [
+                { type: "plastic", color: "bg-yellow-400", label: "Plastic", icon: "♻️" },
+                { type: "organic", color: "bg-green-400", label: "Organic", icon: "🌱" },
+                { type: "paper", color: "bg-blue-400", label: "Paper", icon: "📄" },
+                { type: "glass", color: "bg-purple-400", label: "Glass", icon: "🫙" },
+                { type: "metal", color: "bg-gray-400", label: "Metal", icon: "⚙️" },
+                { type: "hazardous", color: "bg-red-400", label: "Hazardous", icon: "⚠️" }
+            ];
+            
+            useEffect(() => {
+                if (!currentItem && itemsProcessed < 5) {
+                    const randomItem = wasteItems[Math.floor(Math.random() * wasteItems.length)];
+                    setCurrentItem(randomItem);
+                }
+                if (itemsProcessed >= 5) {
+                    setGameEnded(true);
+                }
+            }, [currentItem, itemsProcessed]);
+            
+            const handleSort = (binType) => {
+                if (currentItem && binType === currentItem.correct) {
+                    setScore(score + 20);
+                    setFeedback('✅ Correct! Great job!');
+                } else {
+                    setFeedback('❌ Wrong bin! Try to remember for next time.');
+                }
+                
+                setTimeout(() => {
+                    setCurrentItem(null);
+                    setItemsProcessed(itemsProcessed + 1);
+                    setFeedback('');
+                }, 1000);
+            };
+
+            const handleGameComplete = async () => {
+                const xpEarned = score;
+                if (xpEarned > 0 && userProfile) {
+                    const newXp = userProfile.xp + xpEarned;
+                    const newCurrentLevelXp = userProfile.currentLevelXp + xpEarned;
+                    const newLevel = userProfile.level + Math.floor(newCurrentLevelXp / userProfile.totalXpForNextLevel);
+                    const finalCurrentLevelXp = newCurrentLevelXp % userProfile.totalXpForNextLevel;
+
+                    await updateProfile({
+                        xp: newXp,
+                        currentLevelXp: finalCurrentLevelXp,
+                        level: newLevel
+                    });
+                }
+                onClose();
+            };
+            
+            if (gameEnded) {
+                const xpEarned = score;
+                return (
+                    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                        <div className="game-card rounded-2xl p-8 max-w-md w-full mx-4 text-center">
+                            <div className="text-6xl mb-4">🌍</div>
+                            <h2 className="text-2xl font-bold mb-2">Waste Sorted!</h2>
+                            <div className="text-4xl font-bold text-green-600 mb-2">{score}</div>
+                            <p className="text-gray-600 mb-4">Points Scored</p>
+                            {xpEarned > 0 && (
+                                <div className="bg-orange-100 text-orange-700 px-4 py-2 rounded-lg mb-6">
+                                    <strong>+{xpEarned} XP Earned!</strong>
+                                </div>
+                            )}
+                            <button 
+                                onClick={handleGameComplete}
+                                className="bg-blue-500 text-white px-8 py-3 rounded-lg font-bold hover:bg-blue-600 transition-colors"
+                            >
+                                Continue
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+            
+            return (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="game-card rounded-2xl p-8 max-w-4xl w-full mx-4">
+                        <div className="flex justify-between items-center mb-6">
+                            <h2 className="text-2xl font-bold">🗂️ Waste Sorting Challenge</h2>
+                            <div className="flex items-center space-x-4">
+                                <div className="bg-green-100 text-green-700 px-3 py-1 rounded-lg font-bold">
+                                    📊 {score} points
+                                </div>
+                                <div className="bg-blue-100 text-blue-700 px-3 py-1 rounded-lg font-bold">
+                                    {itemsProcessed}/5 items
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {feedback && (
+                            <div className={`text-center p-3 rounded-lg mb-4 font-bold ${
+                                feedback.includes('✅') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                            }`}>
+                                {feedback}
+                            </div>
+                        )}
+                        
+                        {currentItem && (
+                            <div className="text-center mb-8">
+                                <div className="text-6xl mb-4">{currentItem.icon}</div>
+                                <h3 className="text-xl font-bold text-gray-800">
+                                    Sort this: {currentItem.name}
+                                </h3>
+                                <p className="text-gray-600">Click the correct bin!</p>
+                            </div>
+                        )}
+                        
+                        <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
+                            {bins.map(bin => (
+                                <button
+                                    key={bin.type}
+                                    onClick={() => handleSort(bin.type)}
+                                    className={`${bin.color} text-white p-4 rounded-xl hover:scale-105 transform transition-all`}
+                                    disabled={!currentItem}
+                                >
+                                    <div className="text-2xl mb-2">{bin.icon}</div>
+                                    <div className="text-sm font-bold">{bin.label}</div>
+                                </button>
+                            ))}
+                        </div>
+                        
+                        <button 
+                            onClick={onClose}
+                            className="mt-6 text-gray-500 hover:text-gray-700 font-semibold"
+                        >
+                            Exit Game
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const EcoVatorsApp = () => {
+            const { user, userProfile, loading } = useAuth();
+            const [currentView, setCurrentView] = useState('student');
+            const [language, setLanguage] = useState('en');
+            const [authMode, setAuthMode] = useState('login');
+            const [showQuizGame, setShowQuizGame] = useState(false);
+            const [showWasteGame, setShowWasteGame] = useState(false);
+            const [showNotification, setShowNotification] = useState(false);
+            const [notificationMessage, setNotificationMessage] = useState('');
+            const [challenges, setChallenges] = useState([
+                {
+                    id: 1,
+                    title: "Plant a Tree Challenge",
+                    description: "Plant a tree in your neighborhood and help combat climate change",
+                    xpReward: 50,
+                    carbonCredits: 20,
+                    status: "active",
+                    proofStatus: "none",
+                    image: "🌳"
+                },
+                {
+                    id: 2,
+                    title: "Water Conservation",
+                    description: "Save 50 liters of water by fixing leaks or taking shorter showers",
+                    xpReward: 30,
+                    carbonCredits: 12,
+                    status: "active",
+                    proofStatus: "none",
+                    image: "💧"
+                },
+                {
+                    id: 3,
+                    title: "Plastic Reduction",
+                    description: "Avoid using single-use plastics for one week",
+                    xpReward: 40,
+                    carbonCredits: 15,
+                    status: "active",
+                    proofStatus: "none",
+                    image: "♻️"
+                }
+            ]);
+            
+            const t = translations[language] || translations.en;
+            
+            const showNotificationMessage = (message, duration = 3000) => {
+                setNotificationMessage(message);
+                setShowNotification(true);
+                setTimeout(() => setShowNotification(false), duration);
+            };
+            
+            const handleTaskStart = () => {
+                showNotificationMessage('🌱 Task started! Upload your proof when complete.');
+            };
+            
+            const handleUploadProof = (challengeId) => {
+                setChallenges(prev => prev.map(challenge => 
+                    challenge.id === challengeId 
+                        ? {...challenge, proofStatus: 'pending'} 
+                        : challenge
+                ));
+                showNotificationMessage('📸 Proof uploaded! Waiting for teacher verification.');
+            };
+            
+            const handleGamePlay = (gameType) => {
+                if (gameType === 'quiz') {
+                    setShowQuizGame(true);
+                } else if (gameType === 'waste') {
+                    setShowWasteGame(true);
+                }
+            };
+            
+            const handleQuizComplete = () => {
+                setShowQuizGame(false);
+                showNotificationMessage('🎉 Quiz completed! XP earned!');
+            };
+            
+            const handleWasteGameComplete = () => {
+                setShowWasteGame(false);
+                showNotificationMessage('♻️ Waste sorted correctly! XP earned!');
+            };
+
+            // Show loading screen while Firebase initializes
+            if (loading) {
+                return <LoadingScreen />;
+            }
+
+            // Show auth form if user is not logged in
+            if (!user || !userProfile) {
+                return (
+                    <AuthProvider>
+                        <AuthForm mode={authMode} onModeChange={setAuthMode} />
+                    </AuthProvider>
+                );
+            }
+
+            // Determine which dashboard to show based on user role
+            const shouldShowTeacherDashboard = currentView === 'teacher' || userProfile.role === 'teacher';
+            
+            return (
+                <div className="min-h-screen">
+                    {/* Notification */}
+                    {showNotification && (
+                        <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg slide-up">
+                            {notificationMessage}
+                        </div>
+                    )}
+                    
+                    {/* Games */}
+                    {showQuizGame && <QuizBattle onClose={handleQuizComplete} t={t} />}
+                    {showWasteGame && <WasteSortingGame onClose={handleWasteGameComplete} t={t} />}
+                    
+                    {shouldShowTeacherDashboard ? (
+                        <TeacherDashboard 
+                            t={t} 
+                            onSwitchToStudent={() => setCurrentView('student')}
+                        />
+                    ) : (
+                        <StudentDashboard 
+                            t={t}
+                            language={language}
+                            onLanguageChange={setLanguage}
+                            onViewChange={setCurrentView}
+                            challenges={challenges}
+                            onTaskStart={handleTaskStart}
+                            onUploadProof={handleUploadProof}
+                            onGamePlay={handleGamePlay}
+                            userProfile={userProfile}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        // Student Dashboard Component
+        const StudentDashboard = ({ 
+            t, 
+            language, 
+            onLanguageChange, 
+            onViewChange, 
+            challenges, 
+            onTaskStart, 
+            onUploadProof, 
+            onGamePlay,
+            userProfile 
+        }) => {
+            const { logout } = useAuth();
+
+            const handleLogout = async () => {
+                try {
+                    await logout();
+                } catch (error) {
+                    console.error('Logout error:', error);
+                }
+            };
+
+            return (
+                <div className="p-6">
+                    <div className="max-w-7xl mx-auto">
+                        {/* Header */}
+                        <div className="flex justify-between items-center mb-8">
+                            <div>
+                                <h1 className="text-4xl font-bold text-white mb-2" style={{fontFamily: 'Fredoka One'}}>
+                                    🍃 {t.welcome}
+                                </h1>
+                                <p className="text-white/80">Hello, {userProfile?.fullName}!</p>
+                            </div>
+                            <div className="flex items-center space-x-4">
+                                <LanguageSelector 
+                                    currentLang={language} 
+                                    onLanguageChange={onLanguageChange}
+                                    t={t}
+                                />
+                                {userProfile?.role === 'student' && (
+                                    <button 
+                                        onClick={() => onViewChange('teacher')}
+                                        className="bg-white/90 text-gray-700 px-4 py-2 rounded-lg font-bold hover:bg-white transition-colors"
+                                    >
+                                        View as Teacher
+                                    </button>
+                                )}
+                                <button 
+                                    onClick={handleLogout}
+                                    className="bg-red-500 text-white px-4 py-2 rounded-lg font-bold hover:bg-red-600 transition-colors"
+                                >
+                                    {t.logout}
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            {/* Left Column */}
+                            <div className="space-y-6">
+                                <ProfileCard t={t} />
+                                <TodaysTask t={t} onTaskStart={onTaskStart} />
+                                <BadgeGrid t={t} />
+                            </div>
+                            
+                            {/* Middle Column */}
+                            <div className="space-y-6">
+                                <div className="game-card rounded-2xl p-6">
+                                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                                        <span className="mr-2">🎯</span>
+                                        {t.challenges}
+                                    </h3>
+                                    <div className="space-y-4">
+                                        {challenges.map(challenge => (
+                                            <ChallengeCard 
+                                                key={challenge.id} 
+                                                challenge={challenge} 
+                                                t={t}
+                                                onUploadProof={onUploadProof}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
+                                
+                                <MiniGames t={t} onGamePlay={onGamePlay} />
+                            </div>
+                            
+                            {/* Right Column */}
+                            <div className="space-y-6">
+                                <Leaderboard 
+                                    t={t} 
+                                    currentUser={userProfile?.fullName}
+                                />
+                                
+                                {/* Environmental Impact */}
+                                <div className="game-card rounded-2xl p-6">
+                                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                                        <span className="mr-2">🌍</span>
+                                        {t.reports}
+                                    </h3>
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-gray-600">🌳 Trees Planted</span>
+                                            <span className="font-bold text-green-600">{userProfile?.ecoImpact?.treesPlanted || 0}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-gray-600">♻️ Waste Reduced</span>
+                                            <span className="font-bold text-blue-600">{userProfile?.ecoImpact?.wasteReduced || 0} kg</span>
+                                        </div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-gray-600">💧 Water Saved</span>
+                                            <span className="font-bold text-cyan-600">{userProfile?.ecoImpact?.waterSaved || 0} L</span>
+                                        </div>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-gray-600">🌿 CO₂ Offset</span>
+                                            <span className="font-bold text-green-600">{userProfile?.ecoImpact?.co2Offset || 0} kg</span>
+                                        </div>
+                                        <button className="w-full bg-gradient-to-r from-green-500 to-blue-500 text-white py-3 rounded-lg font-bold hover:scale-105 transform transition-all">
+                                            Download Certificate 📜
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        
+        // Main App with Auth Provider
+        const App = () => {
+            return (
+                <AuthProvider>
+                    <EcoVatorsApp />
+                </AuthProvider>
+            );
+        };
+        
+        ReactDOM.render(<App />, document.getElementById('root'));
+                        
